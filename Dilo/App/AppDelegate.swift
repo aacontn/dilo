@@ -36,10 +36,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var interfazDeReuniones: InterfazDeReuniones?
   /// Ordena Tus palabras con Claude de vez en cuando.
   private var ordenador: OrdenadorDelDiccionario?
-  /// La Conversación: hablarle a Dilo y que conteste en voz alta.
-  private var conversacion: ControladorDeLaConversacion?
-  /// La escucha de nombres: «Dilo, …» abre la conversación sin apretar nada.
-  private var escucha: EscuchaDeNombres?
   /// Las URL que llegan antes de que la app termine de arrancar: abrir
   /// `dilo://` con Dilo cerrado lo lanza, y AppKit entrega la URL antes de
   /// `applicationDidFinishLaunching`.
@@ -203,37 +199,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     settingsRuntimeState.ordenador = ordenador
     dictationController.correcciones.alAprender = { [weak ordenador] in ordenador?.revisarSiToca() }
     ordenador.empezar()
-    // La Conversación usa el motor de voz del dictado, así que se turnan: con
-    // una llamada en curso el gatillo le da el turno a la persona, y un
-    // dictado que empieza por el menú o un atajo cuelga la llamada.
-    // Contesta con Phonon, la voz de «Leer en voz alta», y con Apple mientras
-    // Phonon no esté o si la persona elige una voz de Apple en la barra.
-    let conversacion = ControladorDeLaConversacion(
-      settings: settings, stage: stage, motor: dictationController.motorParaConversar,
-      voz: VozPhononQueContesta(settings: settings)
-    )
-    self.conversacion = conversacion
-    conversacion.hayDictado = { [weak settingsRuntimeState] in settingsRuntimeState?.isDictating ?? false }
-    // La escucha de nombres se pausa sola mientras algo más usa el micrófono
-    // (abajo: el dictado, la conversación, la reunión).
-    let escucha = EscuchaDeNombres(settings: settings)
-    self.escucha = escucha
-    // Oír un nombre abre la llamada con ese agente, y lo dicho después del
-    // nombre es su primer turno. Se escuchan los agentes de Ajustes que se
-    // llaman por nombre.
-    escucha.agentes = { [weak settings] in settings?.conversacionAgentes ?? Agente.deFabrica }
-    escucha.oyoUnNombre = { [weak conversacion] agente, primerTurno in
-      conversacion?.llamar(agente: agente, primerTurno: primerTurno)
-    }
-    conversacion.alCambiar = { [weak statusItemController, weak escucha] conversando in
-      statusItemController?.setConversando(conversando)
-      escucha?.marcar(.conversacion, conversando)
-    }
-    dictationController.hayConversacion = { [weak conversacion] in conversacion?.enCurso ?? false }
-    dictationController.onConversacion = { [weak conversacion] apretado in
-      conversacion?.gatillo(apretado: apretado)
-    }
-    statusItemController.conversar = { [weak conversacion] in conversacion?.alternar() }
     stage.dictationContent.alDictarNota = { dictationController.dictarNota() }
     stage.dictationContent.alTerminarSesionTrabada = { dictationController.terminarSesionTrabada() }
     stage.dictationContent.alDictarTraduciendo = { dictationController.dictarTraduciendo() }
@@ -293,7 +258,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let accionesDeAtajos = AccionesDeDiloEnVivo(
       settings: settings,
       dictado: dictationController,
-      conversacion: conversacion,
       copiarAlPortapapeles: { [weak statusItemController] texto in
         statusItemController?.copiarAlPortapapeles(texto)
       },
@@ -310,11 +274,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     self.reuniones = reuniones
     statusItemController.grabarReunion = { _ = reuniones.grabar() }
     statusItemController.terminarReunion = { _ = reuniones.terminar() }
-    reuniones.alCambiar = { [weak statusItemController, weak reuniones, weak escucha] in
+    reuniones.alCambiar = { [weak statusItemController, weak reuniones] in
       statusItemController?.setReunion(
         reuniones?.enCurso.map { PanelDeLaBarra.Reunion(titulo: $0.titulo, inicio: $0.inicio) }
       )
-      escucha?.marcar(.reunion, reuniones?.enCurso != nil)
     }
     PuenteDeAtajos.reuniones = reuniones
     // Y lo que se ve: la reunión en la muesca, sus avisos y su ventana.
@@ -345,7 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
 
     dictationController.onRecordingStateChange = {
-      [weak self, weak statusItemController, weak settingsRuntimeState, weak reuniones] isRecording, session in
+      [weak statusItemController, weak settingsRuntimeState, weak reuniones] isRecording, session in
       // Lo que se dicta durante una reunión no es la reunión.
       reuniones?.dictado(enCurso: isRecording)
       let accent = session.flatMap {
@@ -353,8 +316,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       }
       statusItemController?.setRecording(isRecording, accent: accent)
       settingsRuntimeState?.isDictating = isRecording
-      self?.escucha?.marcar(.dictado, isRecording)
-      if isRecording { self?.conversacion?.colgar() }
     }
     #if DEBUG
       // Y al archivo que mira `scripts/metrics.sh`, sin tocar lo de arriba.
@@ -421,7 +382,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     applyKeyBindings()
     observeKeyBindings()
     observeLanguages()
-    escucha.empezar()
 
     // A background check is postponed while a session is running, so an update
     // window can never take focus mid-dictation and move the insertion target.
@@ -461,7 +421,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       _ = settings.secondaryTriggerBinding
       _ = settings.readAloudBinding
       _ = settings.translateTriggerBinding
-      _ = settings.conversacionGatillo
       _ = settings.isRecordingKeybind
       // Cada modo trae su propia tecla, así que la lista entra en este bucle:
       // sin esto, asignarle una tecla a un modo la guardaba y el tap no se
@@ -506,8 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     dictationController?.applyKeyBindings()
     statusItemController?.setKeyBindings(
       trigger: settings.dictationTriggerBinding,
-      readAloud: settings.readAloudBinding,
-      conversar: settings.conversacionGatillo
+      readAloud: settings.readAloudBinding
     )
   }
 
@@ -528,8 +486,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationWillTerminate(_ notification: Notification) {
-    escucha?.detener()
-    conversacion?.colgar()
     // Salir con una reunión grabando la cierra con sus WAV completos; la
     // pasada final no alcanza a correr y se retoma al volver a abrir Dilo.
     reuniones?.terminar()

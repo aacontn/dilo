@@ -31,13 +31,6 @@ final class StatusItemController: NSObject {
   /// Empieza una nota rápida que termina en Apple Notas. Lo cablea
   /// `AppDelegate`; sin él la fila no hace nada.
   var dictarNota: (() -> Void)?
-  /// Llamar o colgar la Conversación. Nil la esconde del panel.
-  var conversar: (() -> Void)? {
-    didSet {
-      entrada.admiteConversar = conversar != nil
-      refrescarElPanel()
-    }
-  }
   /// Grabar y terminar una reunión. Los cablea `AppDelegate` con
   /// `ControlDeReuniones`; sin ellos las filas no hacen nada.
   var grabarReunion: (() -> Void)?
@@ -215,7 +208,6 @@ final class StatusItemController: NSObject {
     case .abrirDilo: openSettings()
     case .dictar: toggleDictation()
     case .dictarNota: dictarNota?()
-    case .conversar: conversar?()
     case .leerSeleccion: toggleReadAloud()
     case .transcribirArchivo: transcribeFile()
     case .grabarReunion: grabarReunion?()
@@ -276,16 +268,9 @@ final class StatusItemController: NSObject {
 
   /// Las teclas, para que el panel las diga; el tap de eventos hace el
   /// trabajo, esto sólo las muestra.
-  func setKeyBindings(trigger: KeyBinding, readAloud: KeyBinding, conversar: KeyBinding? = nil) {
+  func setKeyBindings(trigger: KeyBinding, readAloud: KeyBinding) {
     entrada.atajoDeDictar = trigger.label
     entrada.atajoDeLeer = readAloud.label
-    entrada.atajoDeConversar = conversar?.label ?? ""
-    refrescarElPanel()
-  }
-
-  /// La Conversación, en el panel: «Colgar» mientras dura.
-  func setConversando(_ conversando: Bool) {
-    entrada.conversando = conversando
     refrescarElPanel()
   }
 

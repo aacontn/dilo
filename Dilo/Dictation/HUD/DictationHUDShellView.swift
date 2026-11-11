@@ -15,7 +15,7 @@ struct DictationHUDShellView: View {
   let settings: DictationSessionSettings
   let content: DictationHUDContent
   /// El estado de sesión que esta superficie dibuja. Hoy sólo existe uno con
-  /// UI; reunión y conversación entran por acá cuando tengan la suya
+  /// UI; la reunión entra por acá cuando tenga la suya
   /// (`HUDSessionKind`).
   var kind: HUDSessionKind = .dictando
 
@@ -190,11 +190,10 @@ struct DictationHUDShellView: View {
     switch kind.surface {
     case .dictado:
       dictationSurface
-    // La conversación la dibuja su propia superficie (`HUDRootView`). La
-    // reunión está prevista y no se dibuja (spec §5). Casos explícitos, no
-    // un `default:`: cuando llegue su spec, el compilador va a traer a
+    // La reunión está prevista y no se dibuja (spec §5). Casos explícitos,
+    // no un `default:`: cuando llegue su spec, el compilador va a traer a
     // alguien hasta acá.
-    case .conversacion, .ninguna:
+    case .ninguna:
       EmptyView()
     }
   }

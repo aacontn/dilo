@@ -113,25 +113,6 @@ final class AppSettings {
     static let versionVista = "diloVersionVista"
     static let ultimaSeccionDeAjustes = "diloAjustesUltimaSeccion"
     static let ajustesCerradosEn = "diloAjustesCerradosEn"
-    // La Conversación (2026-10-29).
-    static let conversacionGatillo = "diloConversacionGatillo"
-    static let conversacionModelo = "diloConversacionModelo"
-    static let conversacionVoz = "diloConversacionVoz"
-    static let conversacionVelocidad = "diloConversacionVelocidad"
-    static let conversacionMicrofonoUID = "diloConversacionMicrofonoUID"
-    static let conversacionMicrofonoNombre = "diloConversacionMicrofonoNombre"
-    static let conversacionTope = "diloConversacionTopeMensual"
-    static let conversacionGasto = "diloConversacionGasto"
-    static let conversacionAgentes = "diloConversacionAgentes"
-    static let servidoresMCP = "diloServidoresMCP"
-    // Claude Code por voz (2026-10-30).
-    static let claudeCodeProyectos = "diloClaudeCodeProyectos"
-    static let claudeCodeIncluirDeveloper = "diloClaudeCodeIncluirDeveloper"
-    static let claudeCodeUltimoProyecto = "diloClaudeCodeUltimoProyecto"
-    static let claudeCodeModelo = "diloClaudeCodeModelo"
-    static let claudeCodeRuta = "diloClaudeCodeRuta"
-    // La escucha de nombres (2026-10-30).
-    static let escucharMiNombre = "diloEscucharMiNombre"
   }
 
   /// La clave de Tus palabras, para quien las lee fuera del actor principal:
@@ -395,112 +376,6 @@ final class AppSettings {
   /// El modelo que ordena Tus palabras.
   var modeloParaOrdenar: String {
     didSet { defaults.set(modeloParaOrdenar, forKey: Keys.modeloParaOrdenar) }
-  }
-
-  /// La tecla de la **Conversación**. **Sin asignar de fábrica**: nil. Se
-  /// empieza también desde el panel de la barra y con el atajo «Conversar
-  /// con Dilo».
-  var conversacionGatillo: KeyBinding? {
-    didSet {
-      if let conversacionGatillo {
-        Self.store(conversacionGatillo, in: defaults, key: Keys.conversacionGatillo)
-      } else {
-        defaults.removeObject(forKey: Keys.conversacionGatillo)
-      }
-    }
-  }
-
-  /// Qué modelo contesta: automático (el router) o uno fijo.
-  var conversacionModelo: EleccionDeModelo {
-    didSet { defaults.set(conversacionModelo.rawValue, forKey: Keys.conversacionModelo) }
-  }
-
-  /// La voz que contesta, por identificador; vacío es la de fábrica.
-  var conversacionVoz: String {
-    didSet { defaults.set(conversacionVoz, forKey: Keys.conversacionVoz) }
-  }
-
-  /// Sobre la velocidad normal de la voz.
-  var conversacionVelocidad: Double {
-    didSet { defaults.set(conversacionVelocidad, forKey: Keys.conversacionVelocidad) }
-  }
-
-  /// Con qué micrófono escucha la conversación: aparte del dictado, porque
-  /// para conversar quizás sirven los audífonos aunque se dicte con el del
-  /// Mac. Automático de fábrica, con la misma regla (`PlanDeMicrofono`).
-  var conversacionMicrofono: EleccionDeMicrofono {
-    didSet {
-      defaults.set(conversacionMicrofono.uidGuardado, forKey: Keys.conversacionMicrofonoUID)
-      defaults.set(conversacionMicrofono.nombreGuardado, forKey: Keys.conversacionMicrofonoNombre)
-    }
-  }
-
-  /// El tope de gasto mensual de la conversación, en dólares
-  /// (`TopeDeGasto`).
-  var conversacionTope: Double {
-    didSet { defaults.set(conversacionTope, forKey: Keys.conversacionTope) }
-  }
-
-  /// Lo gastado este mes, sólo la suma (`GastoDelMes`).
-  var conversacionGasto: GastoDelMes? {
-    didSet { defaults.set(conversacionGasto?.guardado, forKey: Keys.conversacionGasto) }
-  }
-
-  /// A quién se le habla en la **Conversación**: los **Agente**s con su
-  /// nombre, su tipo y si se llaman por nombre. JSON; una lista ilegible o
-  /// vacía vuelve a los de fábrica (Dilo, Claude Code y Switchboard), porque
-  /// una llamada sin nadie que conteste no sirve.
-  var conversacionAgentes: [Agente] {
-    didSet {
-      if let datos = try? JSONEncoder().encode(conversacionAgentes) {
-        defaults.set(datos, forKey: Keys.conversacionAgentes)
-      }
-    }
-  }
-
-  /// Los proyectos de Claude Code escritos a mano (nombre → carpeta). Le
-  /// ganan a uno de `~/Developer` con el mismo nombre.
-  var claudeCodeProyectos: [ProyectoDeClaudeCode] {
-    didSet {
-      if let data = try? JSONEncoder().encode(claudeCodeProyectos) {
-        defaults.set(data, forKey: Keys.claudeCodeProyectos)
-      }
-    }
-  }
-
-  /// Los servidores MCP que la persona conectó (Ajustes → Claude →
-  /// Conexiones MCP). JSON; ilegible vuelve a los de fábrica (Switchboard).
-  /// Sin secretos: `ReglaDelEntorno` rechaza las variables que suenan a
-  /// clave antes de guardarlas.
-  var servidoresMCP: [ServidorMCPConfigurado] {
-    didSet {
-      if let datos = try? JSONEncoder().encode(servidoresMCP) {
-        defaults.set(datos, forKey: Keys.servidoresMCP)
-      }
-    }
-  }
-
-  /// Si cada carpeta de `~/Developer` es un proyecto de fábrica.
-  var claudeCodeIncluirDeveloper: Bool {
-    didSet { defaults.set(claudeCodeIncluirDeveloper, forKey: Keys.claudeCodeIncluirDeveloper) }
-  }
-
-  /// La carpeta del último proyecto al que se le habló, para cuando no se
-  /// nombra ninguno.
-  var claudeCodeUltimoProyecto: String {
-    didSet { defaults.set(claudeCodeUltimoProyecto, forKey: Keys.claudeCodeUltimoProyecto) }
-  }
-
-  /// Un alias de la CLI (`sonnet`, `opus`, `haiku`); vacío es el que tenga
-  /// configurado la persona en su Claude Code.
-  var claudeCodeModelo: String {
-    didSet { defaults.set(claudeCodeModelo, forKey: Keys.claudeCodeModelo) }
-  }
-
-  /// Dónde está la CLI `claude`, si no está donde la deja el instalador.
-  /// Vacío: se busca sola.
-  var claudeCodeRuta: String {
-    didSet { defaults.set(claudeCodeRuta, forKey: Keys.claudeCodeRuta) }
   }
 
   /// Las de Tus palabras que entraron de una corrección aceptada y no de
@@ -823,13 +698,6 @@ final class AppSettings {
     didSet { defaults.set(mayusculaSegunElCursor, forKey: Keys.mayusculaSegunElCursor) }
   }
 
-  /// Si la escucha de nombres está prendida: «Dilo, …» abre la conversación
-  /// sin apretar nada (`EscuchaDeNombres`). Apagada de fábrica: deja el
-  /// micrófono abierto y gasta CPU en reposo.
-  var escucharMiNombre: Bool {
-    didSet { defaults.set(escucharMiNombre, forKey: Keys.escucharMiNombre) }
-  }
-
   /// Si terminar con «envía» aprieta ↩ después de pegar (`EnvioHablado`).
   /// Apagado de fábrica: mandar un mensaje no se deshace.
   var envioHablado: Bool {
@@ -1078,27 +946,6 @@ final class AppSettings {
     modeloParaOrdenar = defaults.string(forKey: Keys.modeloParaOrdenar)
       .flatMap(ModelosDeAnthropic.conocido)?.id ?? ModelosDeAnthropic.deFabricaParaOrdenar.id
     palabrasAprendidas = defaults.stringArray(forKey: Keys.palabrasAprendidas) ?? []
-    conversacionGatillo = Self.storedBinding(
-      in: defaults, key: Keys.conversacionGatillo, allowsMouseButton: true
-    )
-    conversacionModelo = Self.stored(in: defaults, key: Keys.conversacionModelo) ?? .automatico
-    conversacionVoz = defaults.string(forKey: Keys.conversacionVoz) ?? ""
-    conversacionVelocidad = defaults.object(forKey: Keys.conversacionVelocidad) as? Double ?? 1
-    conversacionMicrofono = EleccionDeMicrofono(
-      uid: defaults.string(forKey: Keys.conversacionMicrofonoUID) ?? "",
-      nombre: defaults.string(forKey: Keys.conversacionMicrofonoNombre) ?? ""
-    )
-    conversacionTope = defaults.object(forKey: Keys.conversacionTope) as? Double ?? TopeDeGasto.deFabrica
-    conversacionGasto = defaults.string(forKey: Keys.conversacionGasto).flatMap(GastoDelMes.init(guardado:))
-    conversacionAgentes = Self.guardado([Agente].self, Keys.conversacionAgentes, in: defaults)
-      .flatMap { $0.isEmpty ? nil : $0 } ?? Agente.deFabrica
-    servidoresMCP = Self.guardado([ServidorMCPConfigurado].self, Keys.servidoresMCP, in: defaults)
-      ?? ServidorMCPConfigurado.deFabrica
-    claudeCodeProyectos = Self.guardado([ProyectoDeClaudeCode].self, Keys.claudeCodeProyectos, in: defaults) ?? []
-    claudeCodeIncluirDeveloper = defaults.object(forKey: Keys.claudeCodeIncluirDeveloper) as? Bool ?? true
-    claudeCodeUltimoProyecto = defaults.string(forKey: Keys.claudeCodeUltimoProyecto) ?? ""
-    claudeCodeModelo = defaults.string(forKey: Keys.claudeCodeModelo) ?? ""
-    claudeCodeRuta = defaults.string(forKey: Keys.claudeCodeRuta) ?? ""
     aprendidasDesdeElOrden = defaults.integer(forKey: Keys.aprendidasDesdeElOrden)
     ultimaPasadaDelOrden = defaults.object(forKey: Keys.ultimaPasadaDelOrden) as? Date
     firmaDelOrden = defaults.string(forKey: Keys.firmaDelOrden)
@@ -1176,7 +1023,6 @@ final class AppSettings {
     motorDeVoz = EnginePreference.leer(defaults)
     mayusculaSegunElCursor = defaults.bool(forKey: Keys.mayusculaSegunElCursor)
     envioHablado = defaults.bool(forKey: Keys.envioHablado)
-    escucharMiNombre = defaults.bool(forKey: Keys.escucharMiNombre)
     frasesDeEnvio = defaults.stringArray(forKey: Keys.frasesDeEnvio) ?? EnvioHablado.frasesDeFabrica
     varianteDeParakeet = PreferenciaDeVariante.leer(defaults)
     tusPalabrasEnParakeet = PreferenciaDeTusPalabrasEnParakeet.leer(defaults)
@@ -1279,9 +1125,6 @@ final class AppSettings {
   /// que nunca choque con el id de un modo.
   static func idDeRol(_ role: BindingRole) -> String { "rol.\(role)" }
 
-  /// El id de la tecla de conversar entre los atajos ocupados.
-  static let idDeConversar = "rol.conversar"
-
   /// **Todos** los atajos que hoy tienen tecla en Dilo: los cuatro roles y
   /// cada modo, con el nombre que se le muestra a la persona.
   ///
@@ -1299,13 +1142,6 @@ final class AppSettings {
       return ValidadorDeGatillos.GatilloEnUso(
         id: Self.idDeRol(rol), nombre: rol.title, gatillo: binding(for: rol).gatillo
       )
-    }
-    // La tecla de conversar, cuando la hay: una tecla que el dictado y la
-    // conversación compartieran dejaría a una de las dos sin disparar.
-    if let conversacionGatillo {
-      ocupados.append(ValidadorDeGatillos.GatilloEnUso(
-        id: Self.idDeConversar, nombre: String(localized: "Conversar"), gatillo: conversacionGatillo.gatillo
-      ))
     }
     ocupados += modos.compactMap { modo in
       modo.gatillo.map {

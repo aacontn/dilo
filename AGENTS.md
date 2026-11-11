@@ -253,6 +253,12 @@ Distingue propuesta, implementación y deuda pendiente.
   archivo: medido. Antes, Claude Code reescribía su ítem al renovar la
   sesión, macOS le borraba el permiso a Dilo y Alfonso veía el diálogo «a
   cada rato».
+- **La Conversación no existe y no se rearma por partes.** El agente de voz
+  (hablarle a Dilo y que conteste, la escucha de nombres, Claude Code por
+  voz, el cliente MCP) se sacó completo; el porqué está en
+  `docs/decisiones.md` y el código, en el tag `antes-de-sacar-conversacion`.
+  Las claves `diloConversacion*`, `diloClaudeCode*`, `diloServidoresMCP` y
+  `diloEscucharMiNombre` quedan huérfanas en `UserDefaults` y nadie las lee.
 - **Una dependencia nueva se justifica en el commit.** Hoy: Sparkle (sólo
   `Dilo`) y FluidAudio cuando llegue el motor Parakeet. Lo que se baja en
   runtime también cuenta: el CLI `ptts` de Phonon entró así (ver «Leer en
@@ -296,10 +302,10 @@ sin abrir Xcode. La app lo enlaza una sola vez (Tarea 0); después nadie toca
 | --- | --- | --- |
 | `DiloText` | unión de trozos, muletillas del español, diccionario personal, notas de versión, filtro de artefactos, frases fantasma, bucles, validador de la limpieza, números hablados, comandos de formato, reemplazos; el aprendizaje de correcciones y, con Claude, la revisión y el orden del diccionario (prompts, lectura, qué es seguro, deshacer, cuándo ordenar); la búsqueda de Ajustes (`BusquedaDeAjustes`); lo escrito pasado a lo dicho y en trozos para leer en voz alta (`TextoParaLeer`, `NumerosEnPalabras`, `TrozosParaLeer`) | 5, 9 |
 | `DiloEngines` | `SpeechEngine` + Apple + Parakeet (FluidAudio; v3 y Ultra, qué variante dicta, la segunda pasada de Tus palabras, el log callado), toma en RAM, recorte de bordes, revisión de la toma, micrófono muerto, plan de micrófono y lectura de la HAL, vigencia del motor tibio, guardia de reconstrucciones del motor de audio; Phonon para leer en voz alta (`InstalacionDePhonon`, `SintetizadorPhonon`, `VocesDePhonon`, `DecisionDeLectura`) | 3 |
-| `DiloModes` | `Mode`, `Provider`, `Decider` por reglas; los modelos de Anthropic, la traducción con Claude (prompt, request, fallas, quién traduce) y la consulta con forma que usa el aprendizaje (`ConsultaAClaude`); las claves como las ve Ajustes (`ClavesDeLosProveedores`), «Probar conexión» (`PruebaDeConexion`) y los costos de referencia (`CostosDeClaude`); las reglas de la Conversación (router de modelos, turnos, fin por silencio, cliente en streaming, oraciones para la voz, tope del mes y el contrato `VozQueContesta`); el contrato de los **Agente**s y sus destinos (`DestinoDeConversacion`), a quién va lo dicho (`EnrutadorDeAgentes`) y el registro donde se enchufa cada destino (`RegistroDeDestinos`) | 4 |
+| `DiloModes` | `Mode`, `Provider`, `Decider` por reglas; los modelos de Anthropic, la traducción con Claude (prompt, request, fallas, quién traduce) y la consulta con forma que usa el aprendizaje (`ConsultaAClaude`); las claves como las ve Ajustes (`ClavesDeLosProveedores`), «Probar conexión» (`PruebaDeConexion`) y los costos de referencia (`CostosDeClaude`) | 4 |
 | `DiloCapabilities` | `HostCapabilities` completa y sandbox, `Permiso`, las reglas puras del pegado (ancla del foco, compuertas, entrega, veredicto del campo, tecleo) | 2, 9 |
 | `DiloMetrics` | reposo, arranque, latencia soltar→texto, el WER del banco de motores | 7 (la app **no** lo enlaza: es taller) |
-| `DiloAgentes` | servidor MCP (JSON-RPC por stdio), CLI `dilo`, la tabla de herramientas que comparten, `ModoDeArranque`; el cliente MCP por stdio (`ClienteMCP`) y el destino `.dilo` de la Conversación, Claude con herramientas (`DestinoConClaude`, `HerramientasDeLaConversacion`). Depende de `DiloModes` | fase 5 |
+| `DiloAgentes` | servidor MCP (JSON-RPC por stdio), CLI `dilo`, la tabla de herramientas que comparten, `ModoDeArranque`. Depende de `DiloModes` | fase 5 |
 | `DiloPlataforma` | el URL scheme (`EnlaceDeDilo`), los agentes que avisan por su *hook* (`EventoDeAgente`, `RegistroDeAgentes`), las líneas para pegar en cada agente (`LineasDeLosHooks`) y el aviso de «Mostrar en la muesca» (`AvisoDeAfuera`) | fase 5 |
 | `DiloReuniones` | Reuniones, lo puro: `reunion.json`, el guion palabra a palabra, carpetas ASCII, estados, relojes, palabra → hablante, eco, lo dictado, líneas y `guion.md`, búsqueda, retención, disco, búfer anular, cabecera WAV, vigía de silencio, tasa medida del tap, el guion en vivo (`TramosDeVoz`, `TranscripcionEnVivo`, `GuionEnVivo`) y las notas. Sin FluidAudio | reuniones F1 |
 | `DiloHablantes` | quién habló, con FluidAudio: Nemotron 3, Sortformer, LS-EEND, VBx y huellas de CAM++ detrás de `SeparacionDeVoces`. Viaja en el producto `DiloEngines` | reuniones F1 |
@@ -860,64 +866,6 @@ que sólo se prueba a mano están en `docs/design/agentes-en-la-muesca.md`.
   reposo con y sin él (`scripts/metrics.sh`) y comparar «primer búfer a N ms
   de abrir (motor tibio: sí/no)» en el log, categoría `audio`.
 
-### Escucha de nombres
-
-Alfonso, 2026-10-30 (`docs/design/conversacion-agente.md`): decir «Dilo, …»
-abre la Conversación sin apretar el atajo. **Apagada de fábrica**
-(`diloEscucharMiNombre`, Ajustes → Claude → Conversación → «Escuchar mi
-nombre»).
-
-- **Prendida, el micrófono queda abierto** (punto naranja) y lo oído vive en
-  `BuferDeEscucha`: 12 s en la RAM que se pisan solos y se borran con ceros
-  al pausar. Nunca a disco, a un log, al historial ni fuera del Mac; al log
-  (categoría `escucha`) van sólo «escuchando», «en pausa» y el id del agente
-  oído. Es **la excepción declarada al ~0 % de CPU en reposo**, sólo con la
-  escucha prendida.
-- **El camino, medido** (espiga en `/Volumes/SSD 1/Dilo/taller/escucha/`,
-  fuera del repo, con audios de `say`): Silero (FluidAudio, ~1 MB, se baja
-  la primera vez que se prende) mira cada trozo de 256 ms; cuando alguien
-  empieza a hablar, `VentanaDeEscucha` pide transcribir **sólo el primer
-  1,5 s** con el Parakeet del dictado (`ParakeetCompartido.conElModelo`: un
-  modelo en la RAM, con su reposo de siempre) y `NombreQueDespierta` mira si
-  empieza con un nombre. Sin nombre, el resto del tramo se ignora sin
-  transcribir; con nombre, se espera el silencio de `FinDelTurno`
-  y se transcribe el tramo entero para el primer turno. En un M1: 79 % de
-  los llamados de `say` oídos (92 % con las voces neuronales), 0 falsas
-  alarmas en 54 min de prosa y 10 de ruido, **0,44–0,65 % de un núcleo con
-  voz alrededor y ~0,15 % en silencio**, +7 MB por Silero; se sabe 0,85 s
-  después del nombre y el llamado llega 1,2 s después de que la persona
-  termina. El CTC de FluidAudio no sirve para «Dilo»: es inglés y
-  sus puntajes no separan el nombre de «dile», «dijo» o «Milo» (212 falsas
-  por hora). `SpeechTranscriber` de Apple oye parecido, pero correrlo de fondo
-  ocupa un análisis del tope que ya usa el dictado
-  (`docs/research/system-audio-capture.md`).
-- **«Dilo» es también un verbo.** `NombreQueDespierta` sólo despierta con el
-  nombre al principio y **apartado**: solo, o seguido del signo que Parakeet
-  pone cuando hay pausa («Dilo, …»). «Dilo otra vez» no despierta (0 de 60
-  medidos). Parakeet escribe «Dilo» bien en menos de la mitad de los
-  llamados; lo que escribe en su lugar («digo», «dimo», «lilo», «nilo»…)
-  está en `comoLoOyeElMotor`, medido, y también exige el signo. Con el
-  nombre ya oído, el tramo entero no lo exige (`exigirApartado: false`).
-- **Se pausa sola** (`PausasDeLaEscucha`, pura): mientras hay dictado,
-  conversación o reunión, con la pantalla bloqueada o el Mac durmiendo, sin
-  Parakeet en disco, sin agentes que se llamen por nombre, sin detector y
-  sin micrófono. «No molestar» no: saberlo pide `INFocusStatusCenter`, con su
-  permiso y un entitlement.
-- **El micrófono** es el de la Conversación (`diloConversacionMicrofonoUID`)
-  con la regla de siempre, salvo una cosa (`PlanDeMicrofono.paraLaEscucha`):
-  **en automático nunca abre un Bluetooth**, porque tenerlo abierto deja los
-  audífonos en el perfil de llamada mientras dure; sin otro micrófono, no
-  escucha y Ajustes lo dice. Un `AVAudioEngine` propio
-  (`MicrofonoDeLaEscucha`), fijado sólo en ese motor y con la misma
-  `GuardiaDeReconstruccion`.
-- **Para conectarla**: `EscuchaDeNombres.oyoUnNombre(agente, primerTurno)`
-  en el actor principal; `primerTurno` es nil si sólo se dijo el nombre.
-  `agentes` dice a quién escuchar (de fábrica `Agente.deFabrica`).
-- **Medir de nuevo**: `swift build --product dilo-banco-escucha -c release`
-  en `DiloCore` y correrlo; arma los audios largos desde
-  `taller/escucha/audios/` (que genera `generar-corpus.py` con `say -o`) y
-  deja `resultados/resultados.md`. Nada abre el micrófono ni suena.
-
 ## Agentes: servidor MCP y CLI
 
 Desde el 2026-10-15 (plan, fase 5 paso 3) **el mismo binario de Dilo** es
@@ -1286,260 +1234,6 @@ con un selector de modelo propio. Dos usos, dos modelos:
   diccionario de ejemplo. Por defecto compara Haiku 5.5 con Sonnet 5.5.
   Llama a la API de verdad: se corre a mano, nunca desde un test.
 
-## Conversación
-
-Alfonso, 2026-10-29: hablarle a Dilo y que conteste en voz alta, como una
-llamada. **Sólo el pensar va en línea**: tu voz la transcribe el **Motor de
-voz** del dictado en el Mac, Claude contesta por la API de Anthropic con la
-clave de siempre y la respuesta la dice una voz del Mac. **El audio nunca sale
-del Mac; sólo viaja texto.** Código en `Dilo/Conversacion/`, reglas en
-`DiloModes`.
-
-- **Un turno a la vez** (`MaquinaDeLaConversacion`, pura): escuchando,
-  pensando, hablando. Half duplex: mientras Dilo piensa o habla lo oído no va
-  al motor, para que no se escuche a sí mismo. Apretar el gatillo o hablarle
-  encima interrumpe y te da el turno; tu turno termina por silencio (`FinDelTurno`:
-  `nivelDeVoz` 0,30 en la escala de 50 dB de la muesca, `silencioParaTerminar`
-  700 ms después de al menos `vozMinima` 250 ms, 1,4 s si la frase queda abierta) o al soltar el gatillo. Sin voz
-  `sinVozParaColgar` (90 s), cuelga sola. Los umbrales son de partida, sin
-  medir con Alfonso: se calibran ahí.
-- **El micrófono queda abierto toda la llamada** (`OidoDeLaLlamada`, desde el
-  2026-10-30). Abrirlo en cada turno costaba 1,4 s con la webcam de Alfonso,
-  y lo dicho en ese rato se perdía. Lo oído vive en un búfer de RAM de 120 s
-  (`BuferDeEscucha`) que se borra al colgar, y silenciar corta el micrófono de
-  verdad; el turno es un tramo de ahí, que transcribe Parakeet
-  prestado (`ParakeetCompartido`). Lo transcrito al callar se reusa si no hubo
-  voz después, así que el final del turno casi no espera. Cumple el contrato
-  de `MotorParaConversar`. Sin Parakeet, o con un Bluetooth como único
-  micrófono (`PlanDeMicrofono.paraLaEscucha`), la llamada sigue turno a turno
-  con el motor del dictado y sin interrumpir con la voz.
-- **Interrumpir hablando** (`DetectorDeInterrupcion`, puro). La voz publica
-  qué tan fuerte suena (`VozQueContesta.nivelDeSalida`, un tap en el mezclador
-  de Phonon, armado por `MedidorDeSalida` y no dentro de una clase `@MainActor`:
-  el tap corre en una cola de audio y ese aislamiento mata la app). Con
-  parlantes la llamada usa **la cancelación de eco de Apple**
-  (`AudioDeLaLlamada`): voz y micrófono en un solo motor, y el procesamiento se
-  prende después de armar el grafo (al revés, `start()` falla con -10875).
-  Medido en el Mac mini con la webcam: Kami 0,00 en el micrófono, Alfonso hasta
-  0,60 y hasta 0,48 hablándole encima; sin cancelación los dos llegan parejo
-  (0,26-0,48) y por niveles no se pueden separar: el 2026-10-30 Kami se cortó
-  sola y lo que oyó de sí misma le llegó como un turno. Con cancelación,
-  mientras suena interrumpen 3 trozos de voz en 1 s; sin nada sonando, el umbral
-  de siempre, para que un ruido no lo corte mientras piensa. Con audífonos Bluetooth, o si no arranca,
-  sigue el micrófono solo, comparando contra lo que suena (9 dB, 400 ms), y con
-  un eco de −0,45 o más sólo interrumpe el gatillo. Comparar el texto no sirve
-  (0,8 s de audio: 54 % de aciertos, medido). Lo dicho entra desde donde empezó
-  la voz, no desde que se detectó. Pensando sólo
-  interrumpe si ya se consultó y no corre una herramienta, y nunca con una
-  aprobación esperando. Con la voz de Apple no se puede medir la salida:
-  interrumpe sólo el gatillo, salvo con cancelación. Lo demás que suena no se
-  baja (`duckingLevel: .min`). El resumen de la llamada en el log dice cuántas interrupciones hubo y qué eco se
-  aprendió: con eso se calibra.
-- **El motor es el del dictado, por su contrato** (`MotorParaConversar`, que
-  arma `DirectDictationController.Dependencies.live` con el mismo router de
-  motores): un Parakeet en la RAM y no dos, y la conversación no sabe cuál
-  escucha. No pasa por `MotorConRespaldo`: un turno que no salió no se guarda
-  para reintentar, se vuelve a decir. Como el router atiende una sesión, se
-  turnan: con una llamada en curso cualquier gatillo le da el turno a la
-  persona (`DirectDictationController.hayConversacion`), y un dictado que
-  empieza por el menú o un atajo cuelga la llamada. El micrófono se elige
-  aparte (`diloConversacionMicrofonoUID`), con la misma regla
-  (`PlanDeMicrofono`).
-- **Qué modelo contesta lo decide `RouterDeModelos`** (puro, con un test por
-  regla; decidido con Alfonso el 2026-10-29): el primer turno va a **Sonnet
-  5.5** sin inferir; **Haiku 5.5** sólo para lo claramente trivial (un saludo,
-  «sí», «gracias», «repite»), en cualquier turno; **Opus 5.5** por inferencia
-  nunca en el primer turno y sólo con evidencia acumulada —señales de
-  complejidad en dos turnos del mismo tema o un turno muy largo y denso—, y una
-  vez arriba el tema se queda arriba al menos tres turnos o hasta que cambie
-  («otra cosa», «cambiando de tema»); los triviales de en medio van a Haiku sin
-  bajar el tema. Una frase explícita cambia el modelo en cualquier turno
-  («piénsalo bien», «usa Opus» suben; «rápido,», «en corto», «usa Haiku»
-  bajan) y le gana a lo fijado en Ajustes. Esfuerzo `low`, `medium` y `high`.
-  La barra dice qué modelo contestó cada turno.
-- **El request** (`ClienteDeConversacion`) es el `POST /v1/messages` de
-  siempre con `stream: true` y `cache_control` arriba del todo; **sin
-  `temperature`, `thinking` ni prefill**, sólo se leen los bloques `text` y
-  `refusal` es falla. Las líneas SSE se leen una por una
-  (`LectorDeLaRespuesta`): `URLSession.AsyncBytes.lines` se salta las vacías.
-  La voz empieza con **la primera oración completa** (`TrozosParaDecir`, que
-  no corta decimales ni abreviaturas y saca el markdown). El prompt
-  (`PromptDeLaConversacion`, versionado) pide español de Chile hablado, corto
-  y sin markdown.
-- **La voz es un contrato chico** (`VozQueContesta`): `decir` una oración a la
-  vez, `cerrarElTurno`, `detener`, `ajustar`, y los avisos `alEmpezar` y
-  `alTerminar`. La cumple `VozPhononQueContesta`: Phonon con la voz de «Leer
-  en voz alta», la velocidad por un `AVAudioUnitTimePitch`, y `VozDelSistema`
-  (`AVSpeechSynthesizer`) de respaldo para el turno entero si Phonon no está,
-  si «Leer en voz alta» eligió Apple, si la barra tiene una voz de Apple
-  elegida o si Phonon falla antes de sonar.
-- **Lo conversado vive en RAM** mientras dura la llamada y se olvida al
-  colgar: no va al historial ni a un log, y no se guarda en ninguna parte (no
-  hay un patrón aprobado para hacerlo). Al log (`AppLog.conversacion`) van el
-  modelo, el motivo, los tiempos, los tokens y el costo de cada turno, y el
-  resumen al colgar. El contexto de otras apps no se manda.
-- **Costo y tope**: cada turno suma lo que costó (`CostosDeClaude.costo(de:)`,
-  con la caché) a la sesión, que la barra muestra, y al mes
-  (`diloConversacionGasto`, sólo la suma). Con lo gastado en el tope
-  (`TopeDeGasto`, US$5 de fábrica, Ajustes → Claude → Conversación) la
-  conversación lo dice y no llama más.
-- **Dónde se empieza**: un gatillo propio **sin asignar de fábrica**
-  (`diloConversacionGatillo`, Ajustes → Claude; slot `.conversar` del tap),
-  el App Intent «Conversar con Dilo» y «Conversar con Dilo» en el panel de la
-  barra, que durante la llamada dice «Colgar la conversación».
-- **En la muesca** (`BarraDeLlamada`, `HUDSurfaceKind.conversacion`,
-  `Occupant.conversacion`): la cabecera dice en qué está y qué modelo
-  contestó; debajo, silenciar, la transcripción, los ajustes (modelo, voz,
-  velocidad y micrófono, a un clic cada uno, sin menús) y colgar. Toma el
-  mouse en toda su silueta y el hover no abre el panel encima. La máquina del
-  contrato no se mueve. Se revisa en PNG con `scripts/render-muesca.sh
-  [salida] --conversacion` y en el arnés con las escenas `conversacion-*`.
-- **Probar**: `scripts/probar-conversacion.sh` imprime qué modelo elige el
-  router para una conversación de ejemplo, sin red; con `--llamar` hace dos
-  turnos de verdad con Haiku 5.5 y mide el primer pedazo y la primera
-  oración. Llama a la API: se corre a mano, nunca desde un test.
-
-**La Conversación es un agente** (2026-10-30, diseño en
-`docs/design/conversacion-agente.md`). Se le habla a un **Agente**: un
-nombre y un destino que contesta.
-
-- **El contrato es `DestinoDeConversacion`** (`DiloModes`): `responder(_:)`
-  devuelve un stream de `EventoDelDestino` —texto para decir, una
-  herramienta que corre, una `Aprobacion`, el fin con su costo— y
-  `colgar()` suelta todo. El controlador no sabe quién contesta. Los
-  agentes de fábrica son Dilo, Claude Code y Switchboard
-  (`Agente.deFabrica`); se guardan en `diloConversacionAgentes` y se editan
-  en Ajustes → Claude → Agentes de la conversación.
-- **A quién va lo dicho lo decide `EnrutadorDeAgentes`** (puro, con
-  tests): el nombre al principio, plegado y con lo que Parakeet oye mal
-  («cloud code», «suichbord»); «revisa Claude Code», «abre…», «pásame con…»
-  cambian sin mandar nada; sin nombre, el último de la llamada y si no,
-  Dilo. El menú de destino de la barra hace lo mismo con un clic.
-  **La persona habla con una sola voz** (`unaSolaVoz`, 2026-10-30): lo que
-  nombra a un agente que trabaja de fondo (`Agente.trabajaDeFondo`) se le dice
-  tal cual al agente principal, que lo encarga. Esos no salen en el menú.
-- **Los encargos** (`EncargosDeFondo`, `ListaDeEncargos`,
-  `HerramientasDeEncargos`). El agente principal tiene `encargar_trabajo`,
-  `ver_encargos` y `detener_encargo`, armadas desde los agentes de fondo y el
-  catálogo de proyectos, así que un agente nuevo queda alcanzable apenas tiene
-  destino. Encargar vuelve de inmediato y la conversación sigue; hay una sesión
-  por proyecto y un encargo a la vez en cada uno. Lo que termina se le cuenta al
-  agente con un turno de aviso (`TurnoDeLaPersona.esAviso`, siempre con Haiku,
-  sin mover el router) apenas haya un hueco, nunca encima de nadie. La primera
-  aprobación de cada encargo también se avisa de viva voz. Las aprobaciones
-  hacen fila en la barra, y las de un encargo sobreviven a terminar o
-  interrumpir un turno. Mientras algo trabaja la llamada no cuelga sola; colgar
-  a mano detiene todo, porque los clics viven en la barra. Antes había un
-  traspaso (`pasar_a_agente`): Kami se iba y quedaba hablando un filtro sin
-  modelo que repetía «¿En qué proyecto?». No vuelve.
-- **Cada tipo se enchufa en `RegistroDeDestinos`**: `DestinosDeLaConversacion`
-  registra `.dilo`, `.mcp` y `.claudeCode` (`DestinoClaudeCode`, cuyo detalle
-  largo va sólo a la transcripción por `alTranscribir`). Un tipo sin fábrica
-  contesta `DestinoSinConectar`, que lo dice en voz alta. El registro guarda
-  un destino por agente mientras dura la llamada.
-- **La puerta para abrir la llamada desde afuera** es
-  `ControladorDeLaConversacion.llamar(agente:primerTurno:)`: la usa la
-  escucha de nombres con lo dicho después del nombre. Con la llamada en
-  curso cambia de agente y consulta ya (`MaquinaDeLaConversacion`,
-  `.turnoDeAfuera`).
-- **El destino Dilo es Claude con herramientas** (`DestinoConClaude`):
-  tool use en streaming, el router de modelos de siempre una vez por turno,
-  y un tope de `topeDeVueltas` (8) por turno; al llegar se manda
-  `tool_choice: none` para que conteste con lo que tiene. **Lo conversado
-  sólo crece**: cada respuesta vuelve entera, con sus bloques `thinking` y
-  su firma, y el `system` y las herramientas se fijan en el primer turno.
-  Los modelos 5.5 atan sus pensamientos a la conversación y editarla los
-  invalida (y vacía la caché). Sin `temperature`, `thinking`, prefill ni
-  `tool_choice` forzado (400); `eager_input_streaming` en cada herramienta
-  y los argumentos se validan antes de correr.
-- **Cada herramienta es de lectura o de escritura**
-  (`HerramientaDelAgente`). Las propias (`HerramientasDeLaConversacion`):
-  de lectura, las de `HerramientasDeDilo` sin copiarlas, la agenda de hoy y
-  el portapapeles (sin lo secreto, recortado); de escritura, crear una nota
-  en Apple Notas, copiar al portapapeles, abrir una app o una página `http`
-  o `https`. **Las de escritura siempre piden un clic**: la muesca muestra
-  la `Aprobacion` con «Aprobar» y «No», no se dice como pregunta, y colgar
-  o interrumpir responden `false`. Lo que tocan fuera de Dilo pasa por
-  `MundoDeLaConversacion` (`MundoDelMac` en la app). Desde una llamada no se
-  piden permisos de macOS.
-- **Cliente MCP por stdio** (`ClienteMCP`, a mano como el servidor):
-  `initialize`, `tools/list` con páginas, `tools/call`, plazos por pedido,
-  stderr sólo para decir por qué se cerró y `F_SETNOSIGPIPE` para que un
-  servidor muerto no mate a Dilo. Los servidores se configuran en Ajustes →
-  Claude → Conexiones MCP (`diloServidoresMCP`: nombre, comando,
-  argumentos, entorno) y **no** se descubren leyendo `~/.claude` ni
-  `~/.codex`. Las variables que suenan a secreto se rechazan
-  (`ReglaDelEntorno`). Lo que no declara `readOnlyHint: true` es de
-  escritura. Se lanzan en la llamada, los comparten Dilo y el agente del
-  servidor, y se cierran al colgar; el que no lista en
-  `esperaDeLosServidores` (8 s) queda fuera de esa llamada.
-- **Switchboard** es el primero: `…/Switchboard OS.app/Contents/Helpers/switchboard-mcp
-  --agent dilo`. La etiqueta no es credencial: la primera vez Switchboard
-  muestra una solicitud de emparejamiento con código en su ventana
-  «Agentes», Alfonso la autoriza y elige herramientas y proyectos; hasta
-  entonces el ayudante sólo ofrece `status`. Dilo no toca credenciales de
-  Switchboard.
-- **Se revisa en PNG** con las escenas `conversacion-herramienta`,
-  `conversacion-aprobacion` y `conversacion-destinos`.
-
-### Claude Code por voz
-
-El destino `Agente.Tipo.claudeCode` (2026-10-30, `docs/design/conversacion-agente.md`):
-`DestinoClaudeCode` y `ProcesoDeClaudeCode` en `Dilo/Conversacion/`, lo puro
-en `DiloModes` (`MensajesDeClaudeCode`, `EntradaDeClaudeCode`,
-`VozDeClaudeCode`, `TurnoDeClaudeCode`, `ProyectosDeClaudeCode`).
-
-- **Por la puerta oficial, con la cuenta de la persona.** Un proceso `claude`
-  por sesión en la carpeta del proyecto: `-p --input-format stream-json
-  --output-format stream-json --verbose --permission-prompt-tool stdio
-  --permission-mode manual --disallowedTools AskUserQuestion` y
-  `--append-system-prompt` (`PromptDeClaudeCodePorVoz`, versionado). Varios
-  turnos por proceso: cada mensaje `user` por stdin termina en un `result`;
-  colgar cierra stdin y, si no sale en 3 s, SIGTERM y SIGKILL. Al proceso no
-  le pasan `ANTHROPIC_API_KEY` ni `CLAUDECODE`. Las formas son las del Agent
-  SDK y están medidas contra la CLI 2.1.309; las transcripciones grabadas
-  viven en `GrabacionesDeClaudeCode` y los tests no lanzan la CLI.
-- **Nunca un modo que apruebe solo**: ni `--dangerously-skip-permissions`,
-  ni `bypassPermissions`, `dontAsk`, `acceptEdits` o `auto`
-  (`ArgumentosDeClaudeCode.prohibidos`, con test). `manual` va explícito
-  porque la persona puede tener otro modo de fábrica. Cada `can_use_tool`
-  es una `Aprobacion` («Claude Code quiere correr `swift test`»,
-  `PermisoDeClaudeCode`) y se contesta con `allow` + `updatedInput` igual a
-  lo pedido, o `deny`. Las reglas `allow` que la persona tenga en su Claude
-  Code siguen valiendo: son suyas.
-- **Qué se dice** (`VozDeClaudeCode`): cada bloque de texto, sin bloques de
-  código, tablas ni diffs, con rutas por su último pedazo, enlaces como «un
-  enlace» y un tope de ~480 caracteres cortado en una oración. Lo entero va
-  por `alTranscribir`. Las herramientas van a la barra («Corriendo `git
-  status`») y no se dicen.
-- **Proyectos** (`CatalogoDeProyectos`): de fábrica, cada carpeta de
-  `~/Developer`; los de Ajustes → Claude → Claude Code por voz le ganan por
-  nombre (`diloClaudeCodeProyectos`). El agente principal los recibe como
-  lista cerrada en `encargar_trabajo`, y es él quien entiende «el de Andes
-  Flags» o pregunta. El último usado (`diloClaudeCodeUltimoProyecto`) va en su
-  prompt. `PedidoAClaudeCode` y `PreguntaDeProyecto` ya no se usan en la
-  llamada.
-- **Retomar** (`retomar` en `encargar_trabajo`):
-  `--continue --fork-session`, la más reciente de la carpeta según la CLI, en
-  una copia para no escribir encima de una sesión abierta en un terminal; sin
-  tarea, le pide que cuente en qué quedó. Si Dilo tuvo que relanzar el
-  proceso en la misma llamada, retoma su propia sesión con `--resume <id>`.
-  **Dilo no lee `~/.claude`**: ni sesiones ni configuración.
-- **Interrumpir** es un `control_request` `interrupt`; el turno cierra con
-  `result` `aborted_streaming` y la sesión sigue. Los eventos se atribuyen
-  contando turnos mandados y `result` recibidos: lo del turno interrumpido
-  se descarta y un permiso suyo se niega. Si en 10 s no lo suelta, o si el
-  primer `init` no llega en 30 s, se mata.
-- **Sin sesión iniciada** la CLI arranca igual y manda un mensaje sintético
-  con `error: "authentication_failed"`: se dice «Claude Code no tiene una
-  sesión iniciada…», no el texto en inglés. Si el proceso muere antes del
-  `init`, se le pregunta a `claude auth status`. La CLI se busca en lo
-  elegido en Ajustes (`diloClaudeCodeRuta`), en las rutas de los
-  instaladores y en `command -v claude` del shell de la persona, con plazo.
-- **Al log** (`AppLog.conversacion`) van cómo se abrió, cuánto duró cada
-  turno, cuántos permisos y cuántos aprobados; la carpeta, privada; nunca lo
-  dicho ni lo contestado.
-
 ## Reuniones
 
 Desde el 2026-10-29, el núcleo de la Fase 1 del spec
@@ -1891,7 +1585,7 @@ target `Dilo` lleva `DEPLOYMENT_POSTPROCESSING = YES` en Release, así que
 `STRIP_INSTALLED_PRODUCT` quita la tabla de símbolos al compilar y no sólo al
 archivar; el `Dilo.app.dSYM` queda al lado para leer reportes de caída. Antes
 el Release de `build` los traía adentro y la regla medía otra cosa que lo que
-se descarga: con reuniones, Phonon y la Conversación juntos daba 27,5 MB
+se descarga: con reuniones y Phonon daba 27,5 MB
 contra ~15 MB publicados. Los 25 MB se miden sobre lo que se publica.
 
 **Qué se mide dónde.** En un Mac se miden los cinco números y lo que no se

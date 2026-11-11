@@ -8,18 +8,13 @@ struct HUDRootView: View {
   let settings: DictationSessionSettings
   let content: DictationHUDContent
   let drop: DropHUDContent
-  /// La barra de llamada, cuando la sesión es una Conversación.
-  var conversacion: ContenidoDeLaConversacion?
-  /// El estado de sesión del HUD: `dictando` o `conversando`
-  /// (`HUDSessionKind`).
+  /// El estado de sesión del HUD (`HUDSessionKind`).
   var kind: HUDSessionKind = .dictando
   var onDrop: (Int) -> Void = { _ in }
   var onCardEvent: (HUDCardEvent) -> Void = { _ in }
 
   var body: some View {
-    if kind.surface == .conversacion, let conversacion {
-      ConversacionHUDShellView(screen: screen, settings: settings, contenido: conversacion)
-    } else if drop.mode == .none {
+    if drop.mode == .none {
       DictationHUDShellView(
         screen: screen,
         settings: settings,

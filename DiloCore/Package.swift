@@ -37,9 +37,6 @@ let package = Package(
     // taller: `scripts/comparar-motores.sh` lo construye y la app no lo enlaza.
     .executable(name: "dilo-comparar-motores", targets: ["dilo-comparar-motores"]),
     .executable(name: "dilo-banco-reuniones", targets: ["dilo-banco-reuniones"]),
-    // La espiga de la escucha de nombres: qué camino oye «Dilo, …» con menos
-    // CPU, sobre audios de `say`. Taller: la app no lo enlaza.
-    .executable(name: "dilo-banco-escucha", targets: ["dilo-banco-escucha"]),
   ],
   dependencies: [
     // Parakeet TDT v3 y Ultra (int8) en Core ML. Apache 2.0. Se fija por
@@ -63,10 +60,7 @@ let package = Package(
     .target(name: "DiloModes"),
     .target(name: "DiloConsumo"),
     // `DiloAgentes` lee las reuniones del disco para el MCP y el CLI; lo que
-    // lee es puro y no arrastra FluidAudio. Desde el 2026-10-30 también es el
-    // lado cliente: el cliente MCP por stdio y el destino `.dilo` de la
-    // **Conversación**, que habla con Claude con herramientas y por eso usa el
-    // contrato y el cliente de `DiloModes`.
+    // lee es puro y no arrastra FluidAudio.
     .target(name: "DiloAgentes", dependencies: ["DiloReuniones", "DiloModes"]),
     .target(name: "DiloPlataforma"),
     .target(name: "DiloCapabilities"),
@@ -95,10 +89,6 @@ let package = Package(
     .executableTarget(
       name: "dilo-banco-reuniones",
       dependencies: ["DiloReuniones", "DiloHablantes", "DiloEngines"]
-    ),
-    .executableTarget(
-      name: "dilo-banco-escucha",
-      dependencies: ["DiloModes", "DiloEngines", .product(name: "FluidAudio", package: "FluidAudio")]
     ),
     .target(name: "DiloMetrics"),
     .executableTarget(name: "dilo-metrics", dependencies: ["DiloMetrics"]),

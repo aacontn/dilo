@@ -53,16 +53,6 @@ enum AjusteID: String, CaseIterable, Identifiable, Hashable {
   case aprenderConClaude
   case modeloParaRevisar
   case modeloParaOrdenar
-  case teclaDeConversar
-  case modeloDeLaConversacion
-  case topeDeLaConversacion
-  case agentesDeLaConversacion
-  case conexionesMCP
-  case rutaDeClaudeCode
-  case modeloDeClaudeCode
-  case proyectosDeDeveloper
-  case proyectosDeClaudeCode
-  case escucharMiNombre
   // Tus palabras
   case tusPalabras
   case ofrecerCorrecciones
@@ -157,9 +147,7 @@ enum AjusteID: String, CaseIterable, Identifiable, Hashable {
       .teclaDelSegundoIdioma, .traducirA:
       .dictation
     case .claveDeAnthropic, .probarConexion, .modeloDeLosModos, .traducirCon, .aprenderConClaude,
-      .modeloParaRevisar, .modeloParaOrdenar, .teclaDeConversar, .modeloDeLaConversacion,
-      .topeDeLaConversacion, .agentesDeLaConversacion, .conexionesMCP, .rutaDeClaudeCode,
-      .modeloDeClaudeCode, .proyectosDeDeveloper, .proyectosDeClaudeCode, .escucharMiNombre:
+      .modeloParaRevisar, .modeloParaOrdenar:
       .claude
     case .tusModos, .agregarModo, .restaurarModos, .queDiloElija, .contextoApp, .contextoTexto,
       .contextoSeleccion, .contextoSitio, .contextoEnLinea, .proveedorGeneral,
@@ -254,16 +242,6 @@ enum AjusteID: String, CaseIterable, Identifiable, Hashable {
     case .aprenderConClaude: String(localized: "Que Claude revise y ordene")
     case .modeloParaRevisar: String(localized: "Revisar cada corrección")
     case .modeloParaOrdenar: String(localized: "Ordenar Tus palabras")
-    case .teclaDeConversar: String(localized: "Tecla para conversar")
-    case .modeloDeLaConversacion: String(localized: "Quién contesta")
-    case .topeDeLaConversacion: String(localized: "Tope de gasto al mes")
-    case .agentesDeLaConversacion: String(localized: "Agentes de la conversación")
-    case .conexionesMCP: String(localized: "Conexiones MCP")
-    case .rutaDeClaudeCode: String(localized: "Dónde está Claude Code")
-    case .modeloDeClaudeCode: String(localized: "Modelo de Claude Code")
-    case .proyectosDeDeveloper: String(localized: "Proyectos de ~/Developer")
-    case .proyectosDeClaudeCode: String(localized: "Tus proyectos")
-    case .escucharMiNombre: String(localized: "Escuchar mi nombre")
     case .ordenarAhora: String(localized: "Ordenar ahora")
     case .loQueOrdenoClaude: String(localized: "Lo que ordenó Claude")
     case .cuandoDigo: String(localized: "Cuando digo…")
@@ -365,21 +343,6 @@ enum AjusteID: String, CaseIterable, Identifiable, Hashable {
       .ordenarAhora, .loQueOrdenoClaude:
       [String(localized: "aprender"), String(localized: "correcciones"), "Claude", "Haiku", "Sonnet", "Opus"]
     case .comandosAlDictar: [String(localized: "coma"), String(localized: "punto"), String(localized: "nueva línea")]
-    case .rutaDeClaudeCode, .modeloDeClaudeCode, .proyectosDeDeveloper, .proyectosDeClaudeCode:
-      ["Claude Code", "CLI", String(localized: "proyecto"), String(localized: "carpeta"), String(localized: "sesión"),
-       String(localized: "código"), String(localized: "conversación"), String(localized: "voz"), "Sonnet", "Opus", "Haiku"]
-    case .teclaDeConversar, .modeloDeLaConversacion, .topeDeLaConversacion:
-      [String(localized: "conversación"), String(localized: "conversar"), String(localized: "llamada"), String(localized: "voz"),
-       "Claude", "Haiku", "Sonnet", "Opus", String(localized: "costo"), String(localized: "tope")]
-    case .agentesDeLaConversacion:
-      [String(localized: "agente"), String(localized: "nombre"), "Claude Code", "Switchboard", String(localized: "destino"),
-       String(localized: "conversación"), String(localized: "escuchar mi nombre")]
-    case .conexionesMCP:
-      ["MCP", String(localized: "servidor"), "Switchboard", String(localized: "herramientas"), String(localized: "conectar"),
-       String(localized: "conversación")]
-    case .escucharMiNombre:
-      [String(localized: "palabra de activación"), "wake word", String(localized: "oye Dilo"), String(localized: "manos libres"),
-       String(localized: "conversación"), String(localized: "micrófono"), String(localized: "nombre")]
     case .sacarMuletillas, .listaDeMuletillas: [String(localized: "muletillas"), "eh", String(localized: "o sea")]
     case .actividad, .latencias: [String(localized: "estadísticas"), String(localized: "palabras"), "CSV", String(localized: "latencia")]
     case .guardarTranscripcionEn, .carpetaDeTranscripciones: [String(localized: "transcribir"), String(localized: "archivo"), "audio", "video"]
