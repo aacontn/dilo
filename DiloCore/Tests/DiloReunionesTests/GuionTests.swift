@@ -184,7 +184,7 @@ struct GuionTests {
     #expect(LineasDelGuion.armar(armado.palabras).map(\.texto) == ["Volviendo"])
   }
 
-  @Test func lasLineasSeParteEnCadaCambioDeVoz() {
+  @Test func loQueElOtroDiceEncimaQuedaDespuesDeLaFrase() {
     let palabras = [
       PalabraDelGuion(pista: .ellos, hablante: "h2", desde: 0, hasta: 0.4, texto: "Te"),
       PalabraDelGuion(pista: .ellos, hablante: "h2", desde: 0.4, hasta: 0.8, texto: "cuento"),
@@ -194,11 +194,74 @@ struct GuionTests {
       PalabraDelGuion(pista: .ellos, hablante: "h2", desde: 9, hasta: 9.4, texto: "Otra."),
     ]
     let lineas = LineasDelGuion.armar(palabras)
-    // La interjección parte la línea del otro, en su lugar en el tiempo, y
-    // una pausa larga abre otra intervención.
-    #expect(lineas.map(\.texto) == ["Te cuento", "Ya.", "lo nuestro.", "Otra."])
-    #expect(lineas.map(\.hablante) == ["h2", "yo", "h2", "h2"])
-    #expect(lineas[2].primeraPalabra == 3)
+    // Lo que el otro dice encima no parte la frase: queda después de ella.
+    // Una pausa larga abre otra intervención.
+    #expect(lineas.map(\.texto) == ["Te cuento lo nuestro.", "Ya.", "Otra."])
+    #expect(lineas.map(\.hablante) == ["h2", "yo", "h2"])
+    #expect(lineas[2].primeraPalabra == 5)
+  }
+
+  private func dichas(_ pista: Pista, _ hablante: String, desde: Double, _ texto: String, paso: Double = 0.3) -> [PalabraDelGuion] {
+    texto.split(separator: " ").enumerated().map { i, palabra in
+      let inicio = desde + Double(i) * paso
+      return PalabraDelGuion(pista: pista, hablante: hablante, desde: inicio, hasta: inicio + paso, texto: String(palabra))
+    }
+  }
+
+  private func enOrden(_ palabras: [PalabraDelGuion]) -> [PalabraDelGuion] {
+    palabras.sorted { $0.desde < $1.desde }
+  }
+
+  /// Dos frases seguidas de la misma voz son una línea, y lo que el otro
+  /// contesta entre medio va en su lugar: después de la frase en que empezó.
+  @Test func lasFrasesDeUnaVozSeJuntanYElOtroVaEntreDos() {
+    let palabras = enOrden(
+      dichas(.yo, "yo", desde: 0, "Está el calendario. Te avisa de la reunión.")
+        + dichas(.ellos, "h2", desde: 0.5, "Con Ignacio.")
+    )
+    let lineas = LineasDelGuion.armar(palabras)
+    #expect(lineas.map(\.texto) == ["Está el calendario.", "Con Ignacio.", "Te avisa de la reunión."])
+    let sinNadie = LineasDelGuion.armar(dichas(.yo, "yo", desde: 0, "Está el calendario. Te avisa de la reunión."))
+    #expect(sinNadie.map(\.texto) == ["Está el calendario. Te avisa de la reunión."])
+  }
+
+  /// La última palabra antes de un silencio trae el silencio entero en su
+  /// tiempo: la pausa se mide igual, y abre otra línea.
+  @Test func unaPalabraEstiradaNoEscondeLaPausa() {
+    var palabras = dichas(.yo, "yo", desde: 0, "Lo veo pero")
+    palabras[2].hasta = 30
+    palabras += dichas(.yo, "yo", desde: 30, "Ya volví.")
+    #expect(LineasDelGuion.armar(palabras).map(\.texto) == ["Lo veo pero", "Ya volví."])
+  }
+
+  /// Lo que el modelo escribe sobre un silencio no entra al guion que se lee,
+  /// y sigue en las palabras.
+  @Test func loQueNadieDijoNoPartaLaLinea() {
+    let palabras = enOrden(
+      dichas(.yo, "yo", desde: 0, "No sé por qué te pasa eso. A mí no me pasa.")
+        + dichas(.ellos, "h2", desde: 1.2, "Mm-hmm.")
+        + dichas(.ellos, "h2", desde: 2.4, "Yeah.")
+    )
+    let lineas = LineasDelGuion.armar(palabras)
+    #expect(lineas.map(\.texto) == ["No sé por qué te pasa eso. A mí no me pasa."])
+    #expect(palabras.count == 14)
+  }
+
+  @Test func queEsUnFantasmaYQueNo() {
+    for frase in ["Mm-hmm.", "Huh?", "Yeah.", "But they're none.", "J'ai dû.", "The moment", "How are you?",
+      "Um pa-pa-pa-pa-pa-pa pa-pa-pa-pa-pa.", "Yeah, I don't know what I'm"]
+    {
+      #expect(FantasmasDelGuion.esFantasma(frase.split(separator: " ").map(String.init)), "\(frase)")
+    }
+    for frase in ["Sí.", "Ya.", "No.", "Claro.", "CRM.", "Gmail respondió 403.", "en WhatsApp", "Con Ignacio.",
+      "¿Cómo estás?", "El CRM tuyo.", "Ah, perfecto.", "¿Cachai?"]
+    {
+      #expect(!FantasmasDelGuion.esFantasma(frase.split(separator: " ").map(String.init)), "\(frase)")
+    }
+    // En una reunión en inglés, una frase corta en inglés es habla.
+    #expect(!FantasmasDelGuion.esFantasma(["How", "are", "you?"], reunionEnEspanol: false))
+    let enIngles = dichas(.yo, "yo", desde: 0, "So the plan is that we ship it and you are the owner of this")
+    #expect(!FantasmasDelGuion.esEnEspanol(enIngles))
   }
 
   @Test func elGuionLegibleTieneCabeceraYUnaLineaPorIntervencion() {

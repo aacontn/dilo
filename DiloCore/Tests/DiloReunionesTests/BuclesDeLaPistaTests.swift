@@ -27,10 +27,18 @@ struct BuclesDeLaPistaTests {
     #expect(texto(BuclesDeLaPista.colapsar(pista(pegada))) == "te lo mando, listo")
   }
 
-  /// Tres vueltas son habla.
-  @Test func tresVueltasSeQuedan() {
+  /// Tres vueltas de una palabra son habla.
+  @Test func tresVueltasDeUnaPalabraSeQuedan() {
     let habla = "no no no así no"
     #expect(texto(BuclesDeLaPista.colapsar(pista(habla))) == habla)
+  }
+
+  /// Tres vueltas de una frase ya son el modelo pegado; dos, alguien que
+  /// repite.
+  @Test func tresVueltasDeUnaFraseQuedanEnUna() {
+    #expect(texto(BuclesDeLaPista.colapsar(pista("ya te aviso ya te aviso ya te aviso chao"))) == "ya te aviso chao")
+    let repite = "nos tomamos café, nos tomamos café. listo"
+    #expect(texto(BuclesDeLaPista.colapsar(pista(repite))) == repite)
   }
 
   @Test func losTiemposDeLoQueQuedaNoCambian() {

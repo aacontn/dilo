@@ -1333,6 +1333,18 @@ Claude nunca corre solo.
   `Application Support/Dilo/models/`, se bajan a pedido y se sueltan al
   terminar. Tus palabras **no** van como vocabulario: el vocabulario de
   FluidAudio para Parakeet v3 carga un codificador CTC en inglés.
+- **El guion se lee por frases, y eso se decide al leer** (2026-11-13,
+  `LineasDelGuion.armar`). Cada voz se corta en frases —un punto, o 1,5 s de
+  pausa— y las frases de todos se ordenan por cuándo empezaron; las seguidas
+  de una voz son una línea. Lo que el otro dice encima queda después de la
+  frase, no en medio. La última palabra antes de un silencio trae el silencio
+  en su tiempo, así que las pausas se miden con la palabra recortada a 1,2 s.
+  `FantasmasDelGuion` deja fuera de la lectura las frases cortas que el
+  modelo inventa sobre un silencio (sonidos, sílabas en bucle, inglés o
+  francés en una reunión en español); siguen en `guion.jsonl`. Como todo pasa
+  al leer, una reunión vieja mejora sin volver a transcribirla. Medido en la
+  del 2026-11-02: de 313 líneas a 150. El eco con audífonos no se filtra:
+  medido ahí, no había.
 - **Retención** (`diloReunionesAudio`): al quedar lista, los WAV pasan a AAC
   de 32 kbps; a los 30 días (o al terminar, o nunca) el audio va a la
   Papelera. Borrar nunca es definitivo. El guion se queda para siempre.

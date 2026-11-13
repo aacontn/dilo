@@ -29,10 +29,18 @@ public struct LineaDelGuion: Codable, Sendable, Equatable {
 
 /// Arma las líneas desde las palabras y las escribe para leer.
 ///
-/// Las palabras se recorren en orden de tiempo y cada cambio de hablante abre
-/// una línea: cuando dos hablan a la vez, la interjección queda en su propia
-/// línea, en su lugar, aunque parta la del otro (spec, «El guion»). Entre Yo
-/// y Ellos ese solape sale gratis, porque son pistas distintas.
+/// El guion se lee por intervenciones, no por palabras. Cada voz se corta
+/// primero en **frases** —hasta un punto o una pausa— y las frases de todos
+/// se ordenan por cuándo empezaron; después las seguidas de una misma voz se
+/// juntan en una línea. Así, cuando dos hablan a la vez, lo que dijo el otro
+/// queda después de la frase que interrumpió y no en medio de ella.
+///
+/// Antes cada cambio de hablante entre dos palabras abría una línea: en la
+/// reunión del 2026-11-02 (21 min) salían 313 líneas, 195 de tres palabras o
+/// menos, con las dos pistas intercaladas palabra por palabra.
+///
+/// Todo esto pasa al leer: `guion.jsonl` no cambia, y una reunión vieja se
+/// lee mejor sin volver a transcribirla.
 public enum LineasDelGuion {
   /// Una pausa así de larga del mismo hablante abre otra línea: es otra
   /// intervención aunque nadie haya hablado entremedio.
@@ -40,42 +48,97 @@ public enum LineasDelGuion {
   /// Una línea más larga que esto se parte en el próximo punto: un monólogo
   /// de cinco minutos en una sola línea no se lee ni se cita.
   public static let largoQueParte: Double = 45
+  /// Una pausa así dentro de una voz cierra la frase aunque no haya punto:
+  /// la pista `yo` a veces viene sin puntuación.
+  public static let pausaDeFrase: Double = 1.5
+  /// Lo más que dura una palabra dicha. Parakeet le da a la última palabra
+  /// antes de un silencio todo el silencio («pero...» duró 29,8 s en la
+  /// reunión del 2026-11-02; el percentil 95 es 1,0 s), y con ese final las
+  /// pausas no se ven.
+  public static let duracionMaximaDePalabra: Double = 1.2
+
+  /// Un tramo de una sola voz, sin cortes: lo que se ordena en el tiempo.
+  struct Frase {
+    var hablante: String?
+    var pista: Pista
+    var desde: Double
+    var hasta: Double
+    /// Dónde termina de verdad, con la última palabra recortada.
+    var fin: Double
+    var textos: [String]
+    var solape: Bool
+    var primeraPalabra: Int
+  }
 
   public static func armar(_ palabras: [PalabraDelGuion]) -> [LineaDelGuion] {
-    var lineas: [LineaDelGuion] = []
-    var actual: LineaDelGuion?
-    var textos: [String] = []
-
-    func cerrar() {
-      guard var linea = actual else { return }
-      linea.texto = textos.joined(separator: " ")
-      lineas.append(linea)
-      actual = nil
-      textos = []
+    let deYo = frases(palabras, pista: .yo)
+    let deEllos = frases(palabras, pista: .ellos)
+    let enEspanol = FantasmasDelGuion.esEnEspanol(palabras)
+    let dichas = (deYo + deEllos).filter { frase in
+      !FantasmasDelGuion.esFantasma(frase.textos, reunionEnEspanol: enEspanol)
+    }
+    // Si dos empiezan a la vez, Yo primero, como en `guion.jsonl`.
+    let todas = dichas.sorted { a, b in
+      if a.desde == b.desde { return a.pista == .yo && b.pista == .ellos }
+      return a.desde < b.desde
     }
 
-    for (indice, palabra) in palabras.enumerated() where palabra.vaAlGuion {
-      let texto = palabra.texto.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !texto.isEmpty else { continue }
-      if let linea = actual {
-        let otroHablante = linea.hablante != palabra.hablante
-        let pausa = palabra.desde - linea.hasta > pausaQueParte
-        let larga = linea.hasta - linea.desde > largoQueParte && terminaFrase(textos.last)
-        if otroHablante || pausa || larga { cerrar() }
-      }
-      if actual == nil {
-        actual = LineaDelGuion(
-          hablante: palabra.hablante, desde: palabra.desde, hasta: palabra.hasta, texto: "",
-          solape: false, primeraPalabra: indice
+    var lineas: [LineaDelGuion] = []
+    var finDeLaActual = 0.0
+    var cierraFrase = false
+    for frase in todas {
+      if var linea = lineas.last, linea.hablante == frase.hablante,
+        frase.desde - finDeLaActual <= pausaQueParte,
+        !(linea.hasta - linea.desde > largoQueParte && cierraFrase)
+      {
+        linea.texto += " " + frase.textos.joined(separator: " ")
+        linea.hasta = max(linea.hasta, frase.hasta)
+        linea.solape = linea.solape || frase.solape
+        lineas[lineas.count - 1] = linea
+      } else {
+        lineas.append(
+          LineaDelGuion(
+            hablante: frase.hablante, desde: frase.desde, hasta: frase.hasta,
+            texto: frase.textos.joined(separator: " "), solape: frase.solape,
+            primeraPalabra: frase.primeraPalabra
+          )
         )
       }
-      let hasta = max(actual?.hasta ?? palabra.hasta, palabra.hasta)
-      actual?.hasta = hasta
-      if palabra.tiene(.solape) { actual?.solape = true }
-      textos.append(texto)
+      finDeLaActual = frase.fin
+      cierraFrase = terminaFrase(frase.textos.last)
     }
-    cerrar()
     return lineas
+  }
+
+  /// Las frases de una pista, en orden. Dentro de una pista las palabras ya
+  /// vienen en orden de tiempo; la corta un cambio de hablante, un punto o
+  /// una pausa.
+  static func frases(_ palabras: [PalabraDelGuion], pista: Pista) -> [Frase] {
+    var frases: [Frase] = []
+    var actual: Frase?
+    for (indice, palabra) in palabras.enumerated() where palabra.pista == pista && palabra.vaAlGuion {
+      let texto = palabra.texto.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !texto.isEmpty else { continue }
+      let fin = min(palabra.hasta, palabra.desde + duracionMaximaDePalabra)
+      if let abierta = actual,
+        abierta.hablante != palabra.hablante || palabra.desde - abierta.fin > pausaDeFrase
+          || terminaFrase(abierta.textos.last)
+      {
+        frases.append(abierta)
+        actual = nil
+      }
+      var frase = actual ?? Frase(
+        hablante: palabra.hablante, pista: pista, desde: palabra.desde, hasta: palabra.hasta, fin: fin,
+        textos: [], solape: false, primeraPalabra: indice
+      )
+      frase.hasta = max(frase.hasta, palabra.hasta)
+      frase.fin = max(frase.fin, fin)
+      if palabra.tiene(.solape) { frase.solape = true }
+      frase.textos.append(texto)
+      actual = frase
+    }
+    if let actual { frases.append(actual) }
+    return frases
   }
 
   private static func terminaFrase(_ texto: String?) -> Bool {
