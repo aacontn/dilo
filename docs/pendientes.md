@@ -1,11 +1,12 @@
 # Pendientes
 
 El plan por fases vive en `/Volumes/SSD 1/Incubator/ingenieria-inversa/informes/02-plan-dilo.md`.
-Estado al 2026-11-11: `main` en la 0.14.2, instalada. La rama `chore/sacar-conversacion` saca el agente de voz completo y está sin fusionar ni instalar.
+Estado al 2026-11-13: `main` en la 0.14.2 sin la Conversación (`e5c1a99`), instalada en `/Applications` firmada y sin notarizar.
 
 ## Por hacer
 
-- 2026-11-11 · Fusionar `chore/sacar-conversacion`, instalar y mirar en pantalla que la muesca, el panel de la barra, Ajustes → Claude y los atajos quedaron bien sin la Conversación. Compila y `swift test` pasa; la suite de la app sólo corre en CI. (Alfonso)
+- 2026-11-13 · Relanzar Dilo y mirar en pantalla que la muesca, el panel de la barra, Ajustes → Claude y los atajos quedaron bien sin la Conversación. Compila y `swift test` pasa; la suite de la app sólo corre en CI. (Alfonso)
+- 2026-11-13 · Firmar el acuerdo pendiente en developer.apple.com (notarytool responde 403, «A required agreement is missing or has expired») y correr `scripts/instalar-local.sh` de nuevo para dejar la instalada notarizada. De paso, que el script diga el error: hoy se corta callado en ese paso. (Alfonso)
 - 2026-11-11 · Sacar del catálogo `Localizable.xcstrings` las cadenas de la Conversación que quedaron sin uso (Xcode las marca al compilar).
 - 2026-11-11 · Reuniones, en este orden: guion legible (fusionar turnos cortos, fijar español, bucles de tres vueltas, eco con audífonos), resumen al terminar con título y plantillas, ventana de lectura y biblioteca fuera de Ajustes, notas que el resumen expande, hablantes con nombre; después exportar e importar audio.
 - 2026-11-11 · Para abrir Dilo como open source: revisar que el historial del repo no tenga nada privado, decir en la licencia que Phonon es CC BY-NC y se baja aparte, reducir Ajustes y Primeros pasos para alguien que no es Alfonso, y rehacer la landing sobre la app nativa.
