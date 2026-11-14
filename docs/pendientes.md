@@ -1,12 +1,11 @@
 # Pendientes
 
 El plan por fases vive en `/Volumes/SSD 1/Incubator/ingenieria-inversa/informes/02-plan-dilo.md`.
-Estado al 2026-11-13: `main` en la 0.14.2 sin la Conversación (`e5c1a99`), instalada en `/Applications` firmada y sin notarizar.
+Estado al 2026-11-14: `main` en la 0.14.2 sin la Conversación y con el guion por frases (`96961c9`), instalada en `/Applications` firmada y notarizada.
 
 ## Por hacer
 
 - 2026-11-13 · Relanzar Dilo y mirar en pantalla que la muesca, el panel de la barra, Ajustes → Claude y los atajos quedaron bien sin la Conversación. Compila y `swift test` pasa; la suite de la app sólo corre en CI. (Alfonso)
-- 2026-11-13 · Firmar el acuerdo pendiente en developer.apple.com (notarytool responde 403, «A required agreement is missing or has expired») y correr `scripts/instalar-local.sh` de nuevo para dejar la instalada notarizada. De paso, que el script diga el error: hoy se corta callado en ese paso. (Alfonso)
 - 2026-11-11 · Sacar del catálogo `Localizable.xcstrings` las cadenas de la Conversación que quedaron sin uso (Xcode las marca al compilar).
 - 2026-11-13 · Mirar el guion nuevo en la ventana con una reunión real (rama `feat/guion-legible`, sin fusionar ni instalar) y decir si alguna frase que se fue era de verdad. (Alfonso)
 - 2026-11-13 · No transcribir los silencios en la pasada final: pasar Silero por cada pista y botar las palabras que caen fuera de la voz. Es lo que saca de raíz lo que hoy filtra `FantasmasDelGuion` por texto («Gracias, estamos toda la tua volta» sigue pasando).
