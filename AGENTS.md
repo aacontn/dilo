@@ -1,15 +1,10 @@
-# AGENTS.md / CLAUDE.md — Dilo Mac
+# AGENTS.md — Dilo Mac
 
 Instrucciones para cualquier asistente que escriba código en este repo.
 
-> **`AGENTS.md` es la fuente de verdad y `CLAUDE.md` es su copia byte a byte.**
-> Existen dos archivos porque cada familia de herramientas busca un nombre
-> distinto (Claude Code lee `CLAUDE.md`, Codex lee `AGENTS.md`). Son copias
-> completas y no un puntero `@AGENTS.md` porque no toda herramienta resuelve
-> esa referencia, y la que no la resuelve se queda sin ninguna instrucción.
-> **Edita `AGENTS.md` y cópialo sobre `CLAUDE.md`** —
-> `DiloCore/Tests/DiloTextTests/InstruccionesDeAgenteTests.swift` falla si se
-> separan.
+> **`AGENTS.md` es la única fuente.** `CLAUDE.md` contiene solo `@AGENTS.md`
+> (regla de todos los proyectos desde el 2026-12-03).
+> `DiloCore/Tests/DiloTextTests/InstruccionesDeAgenteTests.swift` lo vigila.
 
 ## Qué es este repo
 
@@ -268,7 +263,7 @@ Distingue propuesta, implementación y deuda pendiente.
 
 ```
 mac/
-  AGENTS.md, CLAUDE.md       instrucciones (copias byte-idénticas)
+  AGENTS.md, CLAUDE.md       instrucciones (CLAUDE.md = @AGENTS.md)
   CONTEXT.md                 modelo de dominio y vocabulario
   Dilo/                      la app, por feature (ver abajo)
   Dilo/Onboarding/           los Primeros pasos

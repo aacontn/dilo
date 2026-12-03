@@ -1,14 +1,10 @@
 import Foundation
 import Testing
 
-/// `AGENTS.md` es la fuente de verdad del proyecto y `CLAUDE.md` es su copia
-/// byte a byte: existen dos archivos porque cada familia de herramientas busca
-/// un nombre distinto. Son copias completas y no un puntero `@AGENTS.md`
-/// porque no toda herramienta resuelve esa referencia, y la que no la resuelve
-/// se queda sin ninguna instrucción. Este test es la guardia: si editas uno y
-/// olvidas el otro, falla acá y no a mitad de una sesión con el asistente
-/// desalineado. Equivale a `tests/unit/agentInstructions.test.ts` del repo
-/// Tauri, en Swift.
+/// `AGENTS.md` es la única fuente de instrucciones del proyecto y `CLAUDE.md`
+/// contiene solo `@AGENTS.md`. Este test es la guardia: falla si `CLAUDE.md`
+/// vuelve a llevar contenido o si `AGENTS.md` queda vacío o como puntero.
+/// Equivale a `tests/unit/agentInstructions.test.ts` del repo Tauri, en Swift.
 struct InstruccionesDeAgenteTests {
   /// `DiloCore/Tests/DiloTextTests/<archivo>` → la raíz del repo.
   static let raiz = URL(fileURLWithPath: #filePath)
@@ -21,20 +17,17 @@ struct InstruccionesDeAgenteTests {
     try String(contentsOf: raiz.appending(path: nombre), encoding: .utf8)
   }
 
-  @Test func claudeYAgentsSonIdenticos() throws {
-    let agents = try Self.leer("AGENTS.md")
+  @Test func claudeApuntaAAgents() throws {
     let claude = try Self.leer("CLAUDE.md")
     #expect(
-      agents == claude,
-      "AGENTS.md y CLAUDE.md se separaron: edita AGENTS.md y cópialo sobre CLAUDE.md"
+      claude.trimmingCharacters(in: .whitespacesAndNewlines) == "@AGENTS.md",
+      "CLAUDE.md debe ser solo @AGENTS.md: el contenido va en AGENTS.md"
     )
   }
 
-  @Test func ningunoEsUnPunteroVacio() throws {
-    for nombre in ["AGENTS.md", "CLAUDE.md"] {
-      let contenido = try Self.leer(nombre)
-      #expect(contenido.split(separator: "\n").count > 10, "\(nombre) quedó demasiado corto")
-      #expect(!contenido.hasPrefix("@"), "\(nombre) es un puntero, no el contenido")
-    }
+  @Test func agentsTieneElContenido() throws {
+    let agents = try Self.leer("AGENTS.md")
+    #expect(agents.split(separator: "\n").count > 10, "AGENTS.md quedó demasiado corto")
+    #expect(!agents.hasPrefix("@"), "AGENTS.md es un puntero, no el contenido")
   }
 }
